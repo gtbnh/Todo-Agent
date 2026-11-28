@@ -22,7 +22,7 @@ export function taskRouter(tasks: TaskStore) {
     if (!input.success) {
       return res.status(400).json({ error: "请提供 1 至 200 个字符的任务标题。" });
     }
-    res.status(201).json(tasks.create(input.data.title));
+    res.status(201).json(tasks.create(input.data));
   });
 
   router.patch("/:id", (req, res) => {

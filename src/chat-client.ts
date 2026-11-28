@@ -1,5 +1,8 @@
 import type { ChatMessage } from "../shared/chat.ts";
 
+// 本地聊天记录。note 表示用户在清单里的手动操作，需要作为上下文发给智能体。
+export type ChatEntry = ChatMessage & { kind?: "note" };
+
 export async function requestReply(messages: ChatMessage[]): Promise<string> {
   const response = await fetch("/api/chat", {
     method: "POST",

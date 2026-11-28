@@ -3,14 +3,42 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 import { z } from "zod";
 
+// 只校验核心字段，其余扩展字段原样保留，便于手工修改清单文件。
 const storedTask = z.looseObject({ id: z.string(), title: z.string(), done: z.boolean() });
 const taskList = z.array(storedTask);
-type Task = z.infer<typeof storedTask>;
-type TaskChanges = Partial<Pick<Task, "title" | "done">>;
+
+export const priorities = ["low", "medium", "high"] as const;
+export type Priority = (typeof priorities)[number];
+
+export const efforts = ["small", "medium", "large"] as const;
+export type Effort = (typeof efforts)[number];
+
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  done: boolean;
+  dueDate?: string | null;
+  priority?: Priority | null;
+  effort?: Effort | null;
+  subtasks?: Subtask[];
+  [extra: string]: unknown;
+}
+
+export type TaskChanges = Partial<
+  Pick<Task, "title" | "done" | "dueDate" | "priority" | "effort" | "subtasks">
+>;
+export type NewTask = Pick<Task, "title"> &
+  Partial<Pick<Task, "dueDate" | "priority" | "effort" | "subtasks">>;
 
 export interface TaskStore {
   list(): Task[];
-  create(title: string): Task;
+  create(input: NewTask): Task;
   update(id: string, changes: TaskChanges): Task | undefined;
   remove(id: string): boolean;
 }
@@ -18,7 +46,7 @@ export interface TaskStore {
 export function createJsonTaskStore(filename: string): TaskStore {
   function list(): Task[] {
     if (!existsSync(filename)) return [];
-    return taskList.parse(JSON.parse(readFileSync(filename, "utf8")));
+    return taskList.parse(JSON.parse(readFileSync(filename, "utf8"))) as Task[];
   }
 
   // 同一服务进程内同步完成读写；替换文件前，原清单始终完整可读。
@@ -32,8 +60,8 @@ export function createJsonTaskStore(filename: string): TaskStore {
   return {
     list,
 
-    create(title) {
-      const task = { id: randomUUID(), title, done: false };
+    create(input) {
+      const task: Task = { id: randomUUID(), done: false, ...input };
       save([...list(), task]);
       return task;
     },
